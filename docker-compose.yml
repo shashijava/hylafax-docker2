@@ -1,0 +1,97 @@
+services:
+  asterisk:
+    image: andrius/asterisk
+    container_name: asterisk
+    platform: linux/amd64
+    user: root
+    ports:
+      - "5060:5060/udp"
+      - "4569:4569/udp"
+    volumes:
+      - ./asterisk/etc:/etc/asterisk
+      - ./asterisk-entrypoint.sh:/usr/local/bin/asterisk-entrypoint.sh
+    entrypoint: ["/usr/local/bin/asterisk-entrypoint.sh"]
+    restart: unless-stopped
+    networks:
+      - doctorsoft
+
+  hylafax:
+    #platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hylafax-server
+    depends_on:
+      - asterisk
+    privileged: true
+    ports:
+      - "4559:4559"
+      - "4570:4570/udp"
+      - "49150:49150"
+    #ports:
+     # - "4559:4559"      # HylaFAX hfaxd (login port)
+      #- "4570:4570/udp"  # iaxmodem IAX port
+      #- "49152-49200:49152-49200"  # PASV port range
+    volumes:
+      - ./config/hylafax.conf:/config/hylafax/hylafax.conf
+      - ./config/hylafax:/var/spool/hylafax/etc   # ← correct path
+      - ./asterisk/etc/supervisor/supervisord.conf:/etc/supervisor/supervisord.conf
+      - ./inbox:/var/spool/hylafax/recvq
+      - ./asterisk/etc/pjsip.conf:/etc/asterisk/pjsip.conf
+      #- ./iaxmodem/ttyIAX0:/etc/iaxmodem/config.ttyIAX0
+      - ./send:/tmp/faxsend
+    environment:
+      - SIPADDR=sip.telnyx.com
+      - SIPUSER=doctorsoftefax
+      - SIPPASS=axi7gFLJE360
+    networks:
+      - doctorsoft
+  
+  postgres:
+    image: postgres:16-alpine
+    container_name: efax-postgres
+    environment:
+      - POSTGRES_DB=faxdb
+      - POSTGRES_USER=faxuser
+      - POSTGRES_PASSWORD=faxpass
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faxuser -d faxdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "55432:5432"
+    networks:
+      - doctorsoft
+
+  localstack:
+    image: localstack/localstack:latest
+    container_name: localstack
+    restart: unless-stopped
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3
+      - DEFAULT_REGION=us-east-1
+      - LOCALSTACK_HOSTNAME=localstack
+    volumes:
+      - localstack-data:/var/lib/localstack
+      - ./localstack-init.sh:/etc/localstack/init/ready.d/init.sh
+    networks:
+      - doctorsoft
+
+volumes:
+  fax-sendq:
+  fax-recvq:
+  fax-logs:
+  postgres-data:
+  localstack-data:
+  hylafax-spool:
+
+networks:
+  doctorsoft:
+    name: doctorsoft
+    external: true

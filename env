@@ -1,0 +1,13 @@
+# SIP Trunk (Telnyx)
+SIP_USERNAME=YOUR_TELNYX_USERNAME
+SIP_PASSWORD=YOUR_TELNYX_PASSWORD
+FAX_NUMBER=+1YOUR_FAX_NUMBER
+FAX_IDENT=YOUR COMPANY NAME
+
+# AWS S3 (use localstack for local dev)
+S3_BUCKET=fax-bucket
+AWS_REGION=us-east-1
+
+# For LocalStack (local S3 emulator) use these fake credentials
+AWS_ACCESS_KEY_ID=test
+AWS_SECRET_ACCESS_KEY=test
